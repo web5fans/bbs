@@ -144,8 +144,8 @@ pub(crate) async fn list(
 
     let mut views = views.read().await.clone();
 
-    views.sort_by(|a, b| b.updated.cmp(&a.updated));
-    views.sort_by(|a, b| b.is_top.cmp(&a.is_top));
+    views.sort_by_key(|v| std::cmp::Reverse(v.updated));
+    views.sort_by_key(|v| std::cmp::Reverse(v.is_top));
 
     let cursor = views.last().map(|r| r.updated.timestamp());
     let result = if let Some(cursor) = cursor {
@@ -285,8 +285,8 @@ pub(crate) async fn page(
         .unwrap_or_default();
 
     let mut views = views.read().await.clone();
-    views.sort_by(|a, b| b.updated.cmp(&a.updated));
-    views.sort_by(|a, b| b.is_top.cmp(&a.is_top));
+    views.sort_by_key(|v| std::cmp::Reverse(v.updated));
+    views.sort_by_key(|v| std::cmp::Reverse(v.is_top));
     Ok(ok(json!({
         "posts": *views,
         "page": query.page,

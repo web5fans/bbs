@@ -295,8 +295,8 @@ pub(crate) async fn list_by_for(
 ) -> Result<impl IntoResponse, AppError> {
     let q = format!(
         "info={}/{}&limit={}&offset={}",
-        &query.nsid,
-        &query.uri,
+        query.nsid,
+        query.uri,
         query.per_page,
         query.per_page * (query.page - 1)
     );
