@@ -22,9 +22,20 @@ pub(crate) struct RepoSubscription {
 }
 
 impl RepoSubscription {
-    pub async fn new(relayer: &str) -> Result<Self> {
-        let (stream, _) = connect_async(relayer).await?;
-        info!("Connected to relayer at {relayer}");
+    /// Connect to the relay's firehose. When `cursor` is given (the last
+    /// processed sequence number), the relay replays the events written
+    /// since then before switching to live delivery, so records created
+    /// while we were away are not lost.
+    pub async fn new(relayer: &str, cursor: Option<i64>) -> Result<Self> {
+        let url = match cursor {
+            Some(seq) if seq > 0 => {
+                let sep = if relayer.contains('?') { '&' } else { '?' };
+                format!("{relayer}{sep}cursor={seq}")
+            }
+            _ => relayer.to_string(),
+        };
+        let (stream, _) = connect_async(&url).await?;
+        info!("Connected to relayer at {url}");
         Ok(RepoSubscription { stream })
     }
 

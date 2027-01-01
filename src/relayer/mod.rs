@@ -8,9 +8,11 @@ use crate::{
     AppView,
     atproto::{NSID_COMMENT, NSID_LIKE, NSID_POST, NSID_PROFILE, NSID_REPLY},
     lexicon::{comment::Comment, like::Like, post::Post, profile::Profile, reply::Reply},
+    relayer::cursor::SubscriptionCursor,
     relayer::subscription::CommitHandler,
 };
 
+pub(crate) mod cursor;
 pub(crate) mod stream;
 pub(crate) mod subscription;
 
@@ -211,6 +213,15 @@ impl CommitHandler for AppView {
                 .await
                 .map_err(|e| error!("sql execute failed: {e}"))
                 .ok();
+        }
+
+        // Advance the persisted firehose cursor so a reconnect or restart
+        // resumes from here instead of missing everything in between. We
+        // advance even when individual record inserts above failed — those
+        // are already logged, and not advancing would wedge the cursor on a
+        // single malformed record forever.
+        if let Err(e) = SubscriptionCursor::advance(&self.db, commit.seq).await {
+            error!("cursor advance failed: {e}");
         }
 
         Ok(())

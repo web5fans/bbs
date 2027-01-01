@@ -37,6 +37,7 @@ use crate::lexicon::reply::Reply;
 use crate::lexicon::section::Section;
 use crate::lexicon::status::Status;
 use crate::lexicon::whitelist::Whitelist;
+use crate::relayer::cursor::SubscriptionCursor;
 use crate::relayer::subscription::RepoSubscription;
 
 #[derive(Clone)]
@@ -84,6 +85,7 @@ async fn main() -> Result<()> {
     Administrator::init(&db).await?;
     Operation::init(&db).await?;
     Profile::init(&db).await?;
+    SubscriptionCursor::init(&db).await?;
 
     let bbs = AppView {
         db,
@@ -101,7 +103,16 @@ async fn main() -> Result<()> {
     let relayer = config.relayer.clone();
     tokio::spawn(async move {
         loop {
-            match RepoSubscription::new(&relayer).await {
+            // Resume from the last processed sequence number when available,
+            // so the relay replays anything written while we were away.
+            let cursor = match SubscriptionCursor::get(&bbs_.db).await {
+                Ok(c) => c,
+                Err(e) => {
+                    error!("cursor read failed: {e}");
+                    None
+                }
+            };
+            match RepoSubscription::new(&relayer, cursor).await {
                 Ok(mut sub) => match sub.run(bbs_.clone()).await {
                     Ok(_) => info!("Subscription ended successfully."),
                     Err(e) => error!("{e}"),
