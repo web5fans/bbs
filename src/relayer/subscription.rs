@@ -8,11 +8,6 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungsten
 
 use crate::relayer::stream::Frame;
 
-#[trait_variant::make(HttpService: Send)]
-pub trait Subscription {
-    async fn next(&mut self) -> Option<Result<Frame>>;
-}
-
 pub trait CommitHandler {
     fn handle_commit(&self, commit: &Commit) -> impl Future<Output = Result<()>>;
 }
@@ -85,16 +80,6 @@ impl RepoSubscription {
                     }
                 }
             }
-        }
-    }
-}
-
-impl Subscription for RepoSubscription {
-    async fn next(&mut self) -> Option<Result<Frame>> {
-        match self.stream.next().await {
-            Some(Ok(Message::Binary(data))) => Some(Frame::try_from(data.iter().as_slice())),
-            Some(Ok(_)) | None => None,
-            Some(Err(e)) => Some(Err(eyre!(e))),
         }
     }
 }
